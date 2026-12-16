@@ -1,0 +1,34 @@
+[package]
+name     = "Lib-VideoFeed"
+version  = "0.1.0"
+standard = "c++23"
+
+# The library's public identity. huxerui.rules derives the resource namespace from it the way the CMake
+# declaration does, so both declarations project the same library. `name`, `id`, and `namespace` are the
+# identity `huxerui platform add` gives to the platform packages it writes.
+[package.metadata.huxerui]
+library   = "HuxerUI::VideoFeed"
+resources = "resources"
+name      = "Lib-VideoFeed"
+id        = "org.huxerui.lib.videofeed"
+namespace = "huxerui::videofeed"
+# The headers are exported as the module `VideoFeed` too, named after the package: huxerui.rules
+# generates its interface, the [lib] path below, from the names they declare in `namespace`. Macros importers
+# need are mapped by hand in a `VideoFeed.macros` unit, modules/macros.cppm. `cpp_modules_gen = false`
+# keeps a hand-written interface instead.
+# cpp_modules_gen = true
+
+[dependencies]
+huxerui.huxerui = "0.7.1"
+
+[targets.huxerui_videofeed]
+kind = "lib"
+
+# The module an mcpp consumer imports; a CMake consumer includes the headers.
+[lib]
+path = "modules/VideoFeed.cppm"
+
+[build]
+# huxerui.rules selects the sources and transforms composables.
+sources      = []
+include_dirs = ["include", "src"]

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=VideoFeed Preview
+Exec=example_video_feed
+Icon=example_video_feed
+Categories=Utility;
+Terminal=false
