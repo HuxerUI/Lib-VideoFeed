@@ -177,6 +177,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_1_8
     }
 
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     if (huxeruiBuildSystem == "cmake") {
         externalNativeBuild {
             cmake {
