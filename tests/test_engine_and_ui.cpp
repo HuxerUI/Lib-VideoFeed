@@ -817,6 +817,308 @@ VF_TEST("Window lifecycle PauseReasonMask preserves UserManual pause and recover
   ctrl.Close();
 }
 
+VF_TEST("Orientation and viewport resize preserve active page anchor, update overlay context, and rescale seek bar") {
+  auto fake_factory = std::make_shared<FakeDriverFactory>();
+  DriverGuard guard(fake_factory);
+
+  static VideoFeedController ctrl;
+  ctrl = VideoFeedController::Create({.player_pool_size = 3});
+  ctrl.SetItems({MakeVideoItem("r0"), MakeVideoItem("r1"), MakeVideoItem("r2"), MakeVideoItem("r3"), MakeVideoItem("r4")},
+                2);
+
+  const Application app{
+      []() -> View {
+        return VideoFeed(
+            ctrl,
+            {
+                .slots = {
+                    .page_overlay = [](const VideoOverlayContext& ctx) {
+                      return Text(std::string(ctx.IsLandscape() ? "LANDSCAPE:" : "PORTRAIT:") + ctx.item.id)
+                          .Key("orient_overlay_" + ctx.item.id);
+                    },
+                    .viewport_overlay = [](const VideoFeedController& c) {
+                      return Text(c.IsLandscape() ? "VP_LANDSCAPE" : "VP_PORTRAIT").Key("vp_orient_label");
+                    },
+                },
+            });
+      },
+      {.application_hooks = {huxerui::videofeed::Install}},
+  };
+
+  UiTest ui(app, {.viewport = {390.0F, 844.0F}});
+  ui.Pump();
+  ui.Pump();
+
+  // Initial mount at index 2 must anchor r2 at y=0 with exact portrait viewport bounds.
+  REQUIRE(ctrl.Snapshot().current_index == 2);
+  REQUIRE(ctrl.Snapshot().current_item_id == "r2");
+  REQUIRE(std::abs(ctrl.ViewportSize().width - 390.0F) < 0.5F);
+  REQUIRE(std::abs(ctrl.ViewportSize().height - 844.0F) < 0.5F);
+  REQUIRE(!ctrl.IsLandscape());
+  REQUIRE(ui.Find(UiSelector::Key("orient_overlay_r2")).One().text == std::optional<std::string>("PORTRAIT:r2"));
+  REQUIRE(ui.Find(UiSelector::Key("vp_orient_label")).One().text == std::optional<std::string>("VP_PORTRAIT"));
+  {
+    const Rect stage = ui.Find(UiSelector::Key("videofeed.page_overlay.r2")).One().bounds;
+    REQUIRE(std::abs(stage.x) < 1.0F);
+    REQUIRE(std::abs(stage.y) < 1.0F);
+    REQUIRE(std::abs(stage.width - 390.0F) < 1.0F);
+    REQUIRE(std::abs(stage.height - 844.0F) < 1.0F);
+  }
+
+  REQUIRE(!fake_factory->created_players.empty());
+  auto r2_player = fake_factory->created_players[0];
+  r2_player->EmitFirstFrame();
+  ui.Pump();
+  const UiSnapshot portrait_snapshot = ui.CaptureSnapshot();
+
+  // Rotate portrait -> landscape: r2 must remain pinned at y=0 immediately on the very first frame!
+  ui.SetWindowMetrics({.viewport = {844.0F, 390.0F}});
+  ui.Pump();
+  {
+    const Rect stage = ui.Find(UiSelector::Key("videofeed.page_overlay.r2")).One().bounds;
+    REQUIRE(std::abs(stage.x) < 1.0F);
+    REQUIRE(std::abs(stage.y) < 1.0F);
+    REQUIRE(std::abs(stage.width - 844.0F) < 1.0F);
+    REQUIRE(std::abs(stage.height - 390.0F) < 1.0F);
+  }
+  REQUIRE(ctrl.Snapshot().current_index == 2);
+  REQUIRE(ctrl.Snapshot().current_item_id == "r2");
+
+  // Posted viewport update commits on next frame: controller, page overlay, viewport overlay, and video fit all update.
+  ui.Pump();
+  REQUIRE(std::abs(ctrl.ViewportSize().width - 844.0F) < 0.5F);
+  REQUIRE(std::abs(ctrl.ViewportSize().height - 390.0F) < 0.5F);
+  REQUIRE(ctrl.IsLandscape());
+  REQUIRE(ui.Find(UiSelector::Key("orient_overlay_r2")).One().text == std::optional<std::string>("LANDSCAPE:r2"));
+  REQUIRE(ui.Find(UiSelector::Key("vp_orient_label")).One().text == std::optional<std::string>("VP_LANDSCAPE"));
+  const UiSnapshot landscape_snapshot = ui.CaptureSnapshot();
+  REQUIRE(portrait_snapshot.ToString() != landscape_snapshot.ToString());
+
+  // SeekBar drag in landscape uses updated 844dp width (~75% -> ~45s, not clamped to 60s from stale 390dp width).
+  ui.Drag({100.0F, 378.0F}, {633.0F, 378.0F}, {.duration = std::chrono::milliseconds(200), .segments = 6});
+  ui.Pump();
+  REQUIRE(r2_player->seek_count >= 1);
+  REQUIRE(r2_player->last_seek_mode == media::MediaSeekMode::Exact);
+  REQUIRE(r2_player->last_seek_position.count() > 40.0);
+  REQUIRE(r2_player->last_seek_position.count() < 50.0);
+
+  // Vertical swipe up in landscape advances cleanly from r2 to r3.
+  ui.Drag({422.0F, 330.0F}, {422.0F, 60.0F}, {.duration = std::chrono::milliseconds(180), .segments = 6});
+  ui.PumpUntil([&] { return ctrl.Snapshot().current_index == 3; },
+               {.timeout = std::chrono::seconds(1), .step = std::chrono::milliseconds(20)});
+  for (int i = 0; i < 15; ++i) {
+    ui.Pump(std::chrono::milliseconds(20));
+  }
+  REQUIRE(ctrl.Snapshot().current_index == 3);
+  REQUIRE(ctrl.Snapshot().current_item_id == "r3");
+  {
+    const Rect stage = ui.Find(UiSelector::Key("videofeed.page_overlay.r3")).One().bounds;
+    REQUIRE(std::abs(stage.y) < 1.0F);
+    REQUIRE(std::abs(stage.width - 844.0F) < 1.0F);
+    REQUIRE(std::abs(stage.height - 390.0F) < 1.0F);
+  }
+
+  // Rotate back landscape -> portrait: r3 stays pinned at y=0 with 390x844 bounds.
+  ui.SetWindowMetrics({.viewport = {390.0F, 844.0F}});
+  ui.Pump();
+  {
+    const Rect stage = ui.Find(UiSelector::Key("videofeed.page_overlay.r3")).One().bounds;
+    REQUIRE(std::abs(stage.y) < 1.0F);
+    REQUIRE(std::abs(stage.width - 390.0F) < 1.0F);
+    REQUIRE(std::abs(stage.height - 844.0F) < 1.0F);
+  }
+  ui.Pump();
+  REQUIRE(ctrl.Snapshot().current_index == 3);
+  REQUIRE(ctrl.Snapshot().current_item_id == "r3");
+  REQUIRE(!ctrl.IsLandscape());
+  REQUIRE(ui.Find(UiSelector::Key("orient_overlay_r3")).One().text == std::optional<std::string>("PORTRAIT:r3"));
+
+  ctrl.Close();
+}
+
+VF_TEST("Back-and-forth orientation switches with SafeArea, UseViewportClass, IndexedPages, and multi-pass layout") {
+  auto fake_factory = std::make_shared<FakeDriverFactory>();
+  DriverGuard guard(fake_factory);
+
+  struct DummyRoute {
+    int id = 0;
+    bool operator==(const DummyRoute&) const = default;
+  };
+
+  static VideoFeedController tab0_ctrl;
+  static VideoFeedController tab1_ctrl;
+  static State<std::size_t> active_tab_state;
+
+  const Application app{
+      []() -> View {
+        return Scope([]() -> View {
+          auto path = UseState(NavigationPath<DummyRoute>{});
+          return MaterialDarkTheme {
+            NavigationStack(
+                []() -> View {
+                  return Scope([]() -> View {
+                    const bool wide = UseViewportClass() != ViewportClass::Compact;
+                    auto active_tab = UseState<std::size_t>(0);
+                    active_tab_state = active_tab;
+                    auto items0 = UseState(std::vector<FeedItem>{
+                        MakeVideoItem("p0"),
+                        MakeVideoItem("p1"),
+                        MakeVideoItem("p2"),
+                        MakeVideoItem("p3"),
+                    });
+                    auto items1 = UseState(std::vector<FeedItem>{
+                        MakeVideoItem("d0"),
+                        MakeVideoItem("d1"),
+                        MakeVideoItem("d2"),
+                    });
+                    auto feed0 = UseVideoFeed({.player_pool_size = 3});
+                    auto feed1 = UseVideoFeed({.player_pool_size = 3});
+                    tab0_ctrl = feed0;
+                    tab1_ctrl = feed1;
+                    const std::vector<FeedItem>& current_items0 = items0;
+                    const std::vector<FeedItem>& current_items1 = items1;
+                    const std::size_t tab = active_tab.Get();
+                    return Stack {
+                      IndexedPages(
+                          {
+                              VideoFeed(
+                                  feed0,
+                                  current_items0,
+                                  {
+                                      .is_active = (tab == 0),
+                                      .slots = {
+                                          .page_overlay = [](const VideoOverlayContext& ctx) {
+                                            return Text(std::string(ctx.IsLandscape() ? "L:" : "P:") + ctx.item.id)
+                                                .Key("bf_overlay_" + ctx.item.id);
+                                          },
+                                      },
+                                  })
+                                  .With(Grow(1.0F)),
+                              VideoFeed(
+                                  feed1,
+                                  current_items1,
+                                  {
+                                      .is_active = (tab == 1),
+                                      .slots = {
+                                          .page_overlay = [](const VideoOverlayContext& ctx) {
+                                            return Text(std::string(ctx.IsLandscape() ? "L:" : "P:") + ctx.item.id)
+                                                .Key("bf_overlay_" + ctx.item.id);
+                                          },
+                                      },
+                                  })
+                                  .With(Grow(1.0F)),
+                          },
+                          tab),
+                      Text(wide ? "WIDE" : "COMPACT").Key("vp_class_label"),
+                    }.With(Align(HorizontalAlignment::Stretch, VerticalAlignment::Stretch));
+                  });
+                },
+                path,
+                [](const DummyRoute&) -> View { return Text("detail"); }),
+          };
+        });
+      },
+      {
+          .window = {.content_mode = WindowContentMode::SafeArea},
+          .application_hooks = {huxerui::videofeed::Install},
+      },
+  };
+
+  UiTest ui(app, {.viewport = {360.0F, 800.0F}, .safe_area = EdgeInsets{.top = 38.0F}});
+  ui.Pump();
+  ui.Pump();
+
+  // Swipe from p0 to p1 in portrait, and move hidden tab1 to index 2.
+  ui.Drag({180.0F, 680.0F}, {180.0F, 180.0F}, {.duration = std::chrono::milliseconds(180), .segments = 6});
+  ui.PumpUntil([&] { return tab0_ctrl.Snapshot().current_index == 1; },
+               {.timeout = std::chrono::seconds(1), .step = std::chrono::milliseconds(20)});
+  for (int i = 0; i < 15; ++i) {
+    ui.Pump(std::chrono::milliseconds(20));
+  }
+  REQUIRE(tab0_ctrl.Snapshot().current_index == 1);
+  REQUIRE(tab1_ctrl.JumpTo(2, {.animate = false}));
+  ui.Pump();
+  {
+    const Rect stage = ui.Find(UiSelector::Key("videofeed.page_overlay.p1")).One().bounds;
+    REQUIRE(std::abs(stage.y - 38.0F) < 1.0F);
+    REQUIRE(std::abs(stage.height - 762.0F) < 1.0F);
+  }
+
+  // Repeated back-and-forth switches mimicking Android's two-step onSizeChanged + onApplyWindowInsets sequence.
+  for (int cycle = 0; cycle < 4; ++cycle) {
+    ui.SetWindowMetrics({.viewport = {800.0F, 360.0F}, .safe_area = EdgeInsets{.top = 38.0F}});
+    ui.Pump();
+    {
+      const Rect stage = ui.Find(UiSelector::Key("videofeed.page_overlay.p1")).One().bounds;
+      REQUIRE(std::abs(stage.y - 38.0F) < 1.0F);
+      REQUIRE(std::abs(stage.height - 322.0F) < 1.0F);
+      REQUIRE(ui.Find(UiSelector::Key("bf_overlay_p1")).One().text == std::optional<std::string>("L:p1"));
+    }
+
+    ui.SetWindowMetrics({.viewport = {800.0F, 360.0F}, .safe_area = EdgeInsets{.top = 38.0F, .left = 38.0F}});
+    ui.Pump();
+    ui.Pump();
+    {
+      const Rect stage = ui.Find(UiSelector::Key("videofeed.page_overlay.p1")).One().bounds;
+      REQUIRE(std::abs(stage.x - 38.0F) < 1.0F);
+      REQUIRE(std::abs(stage.y - 38.0F) < 1.0F);
+      REQUIRE(std::abs(stage.width - 762.0F) < 1.0F);
+      REQUIRE(std::abs(stage.height - 322.0F) < 1.0F);
+      REQUIRE(tab0_ctrl.IsLandscape());
+    }
+
+    ui.SetWindowMetrics({.viewport = {360.0F, 800.0F}, .safe_area = EdgeInsets{.top = 38.0F, .left = 38.0F}});
+    ui.Pump();
+    {
+      const Rect stage = ui.Find(UiSelector::Key("videofeed.page_overlay.p1")).One().bounds;
+      REQUIRE(std::abs(stage.y - 38.0F) < 1.0F);
+      REQUIRE(std::abs(stage.height - 762.0F) < 1.0F);
+      REQUIRE(ui.Find(UiSelector::Key("bf_overlay_p1")).One().text == std::optional<std::string>("P:p1"));
+    }
+
+    ui.SetWindowMetrics({.viewport = {360.0F, 800.0F}, .safe_area = EdgeInsets{.top = 38.0F}});
+    ui.Pump();
+    ui.Pump();
+    {
+      const Rect stage = ui.Find(UiSelector::Key("videofeed.page_overlay.p1")).One().bounds;
+      REQUIRE(std::abs(stage.x) < 1.0F);
+      REQUIRE(std::abs(stage.y - 38.0F) < 1.0F);
+      REQUIRE(std::abs(stage.width - 360.0F) < 1.0F);
+      REQUIRE(std::abs(stage.height - 762.0F) < 1.0F);
+      REQUIRE(!tab0_ctrl.IsLandscape());
+    }
+  }
+
+  // Rotate to landscape while tab1 is hidden, then switch to tab1: d2 must immediately anchor at y=38 in landscape.
+  ui.SetWindowMetrics({.viewport = {800.0F, 360.0F}, .safe_area = EdgeInsets{.top = 38.0F, .left = 38.0F}});
+  ui.Pump();
+  ui.Pump();
+  active_tab_state = 1;
+  ui.Pump();
+  {
+    const Rect stage = ui.Find(UiSelector::Key("videofeed.page_overlay.d2")).One().bounds;
+    REQUIRE(std::abs(stage.x - 38.0F) < 1.0F);
+    REQUIRE(std::abs(stage.y - 38.0F) < 1.0F);
+    REQUIRE(std::abs(stage.width - 762.0F) < 1.0F);
+    REQUIRE(std::abs(stage.height - 322.0F) < 1.0F);
+    REQUIRE(ui.Find(UiSelector::Key("bf_overlay_d2")).One().text == std::optional<std::string>("L:d2"));
+  }
+
+  // Rotate back to portrait while on last page (d2) and verify clean anchor.
+  ui.SetWindowMetrics({.viewport = {360.0F, 800.0F}, .safe_area = EdgeInsets{.top = 38.0F}});
+  ui.Pump();
+  ui.Pump();
+  {
+    const Rect stage = ui.Find(UiSelector::Key("videofeed.page_overlay.d2")).One().bounds;
+    REQUIRE(std::abs(stage.y - 38.0F) < 1.0F);
+    REQUIRE(std::abs(stage.height - 762.0F) < 1.0F);
+    REQUIRE(ui.Find(UiSelector::Key("bf_overlay_d2")).One().text == std::optional<std::string>("P:d2"));
+  }
+
+  tab0_ctrl.Close();
+  tab1_ctrl.Close();
+}
+
 int main() {
   return videofeed_test::RunAllTests();
 }

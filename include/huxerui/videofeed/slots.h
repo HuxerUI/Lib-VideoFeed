@@ -8,6 +8,7 @@
 #include <functional>
 #include <string>
 
+#include <huxerui/geometry.h>
 #include <huxerui/view.h>
 #include <huxerui/videofeed/controller.h>
 #include <huxerui/videofeed/item.h>
@@ -30,6 +31,12 @@ struct VideoOverlayContext {
   bool is_speed_boosting = false;
   /// True while the user is actively scrubbing the seek bar on this page.
   bool is_scrubbing = false;
+  /// Current logical viewport size of the VideoFeed container in DIPs (zero before first layout).
+  Size viewport_size{};
+
+  /// @brief Reports whether the VideoFeed viewport is currently wider than it is tall.
+  /// @return True when viewport_size has positive height and width > height; false otherwise.
+  bool IsLandscape() const noexcept { return viewport_size.width > viewport_size.height && viewport_size.height > 0.0F; }
 
   /// @brief Reports whether overlays should dim or hide for unobstructed video viewing during boost or scrubbing.
   /// @return True when either is_speed_boosting or is_scrubbing is active.
@@ -48,6 +55,11 @@ struct InterceptOverlayContext {
   std::string reason_code;
   /// Handle controlling the enclosing VideoFeed engine.
   VideoFeedController controller;
+  /// Current logical viewport size of the VideoFeed container in DIPs (zero before first layout).
+  Size viewport_size{};
+
+  /// @brief Reports whether the VideoFeed viewport is currently wider than it is tall.
+  bool IsLandscape() const noexcept { return viewport_size.width > viewport_size.height && viewport_size.height > 0.0F; }
 };
 
 /// @brief Context supplied to VideoFeedSlots::custom_card_builder when rendering a heterogeneous non-video page.
@@ -62,6 +74,11 @@ struct CustomCardContext {
   bool is_primary = false;
   /// Handle controlling the enclosing VideoFeed engine (for example to call controller.NextPage()).
   VideoFeedController controller;
+  /// Current logical viewport size of the VideoFeed container in DIPs (zero before first layout).
+  Size viewport_size{};
+
+  /// @brief Reports whether the VideoFeed viewport is currently wider than it is tall.
+  bool IsLandscape() const noexcept { return viewport_size.width > viewport_size.height && viewport_size.height > 0.0F; }
 };
 
 /// @brief Pluggable UI slot factories decoupling the core feed engine from domain-specific overlays.

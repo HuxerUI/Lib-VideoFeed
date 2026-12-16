@@ -9,8 +9,8 @@ namespace huxerui::videofeed {
 
 /// @brief Controls how video frames and cover images fit inside a full-screen feed viewport.
 enum class VideoAspectPolicy {
-  /// Fills the viewport with Cover for portrait videos (width < height) and fits landscape or square videos with
-  /// Contain so subtitles and side details are not clipped.
+  /// Fills portrait viewports with Cover for portrait videos (width < height), and fits landscape or square videos
+  /// (as well as any video displayed in a landscape viewport) with Contain so subjects and subtitles are not clipped.
   AutoPortraitCover,
   /// Always scales proportionally to fill the entire viewport, cropping excess edges.
   AlwaysCover,

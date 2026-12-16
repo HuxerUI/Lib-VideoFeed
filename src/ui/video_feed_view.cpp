@@ -81,6 +81,8 @@ View VideoFeedImpl(VideoFeedController controller, std::optional<std::vector<Fee
   auto events = UseEvents();
   auto tasks = UseTaskScope();
   auto scroll_controller = UseScrollController();
+  auto pager_shared_state = UseState(std::make_shared<detail::PagerSharedState>());
+  std::shared_ptr<detail::PagerSharedState> pager_shared = pager_shared_state;
   const auto application = UseApplication();
   const auto window = UseWindow();
 
@@ -128,8 +130,10 @@ View VideoFeedImpl(VideoFeedController controller, std::optional<std::vector<Fee
       [engine](WindowLifecycleState state) { engine->SetWindowHidden(state == WindowLifecycleState::Background); },
       engine);
 
-  // Subscribe only to low-frequency item list & programmatic jump revisions (never progress ticks or scrub state).
+  // Subscribe only to low-frequency item list, programmatic jump revisions, and viewport size transitions (never
+  // progress ticks or scrub state).
   (void)engine->ObserveItemsRevision();
+  (void)engine->ViewportSize();
   const auto nav_request = engine->ObserveNavRequest();
   const std::size_t current_index = engine->CurrentIndex();
   std::vector<FeedItem> items_copy = engine->Items();
@@ -142,11 +146,12 @@ View VideoFeedImpl(VideoFeedController controller, std::optional<std::vector<Fee
   };
 
   View pager = detail::BuildFeedViewportPager(
-      engine, scroll_controller, items_copy.size(), current_index, nav_request,
+      engine, pager_shared, tasks, scroll_controller, items_copy.size(), current_index, nav_request,
       options.gestures.vertical_swipe_enabled, options.gestures.wheel_paging_enabled,
-      [engine, controller, items_copy, options, on_double_tap_like](std::size_t index) -> View {
+      [engine, pager_shared, controller, items_copy, options, on_double_tap_like](std::size_t index) -> View {
         const auto& item = items_copy[index];
-        return detail::BuildFeedPageStage(engine, controller, index, item, options, on_double_tap_like).Key(item.id);
+        return detail::BuildFeedPageStage(engine, pager_shared, controller, index, item, options, on_double_tap_like)
+            .Key(item.id);
       });
 
   std::vector<View> root_layers;

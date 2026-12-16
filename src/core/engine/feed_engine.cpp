@@ -172,6 +172,7 @@ void FeedEngine::EnsureObservedStates() const noexcept {
   try {
     observed_snapshot_ = State<VideoFeedSnapshot>(snapshot_);
     observed_progress_ = State<VideoFeedProgress>(progress_);
+    observed_viewport_size_ = State<Size>(viewport_size_);
     observed_items_revision_ = State<std::uint64_t>(items_revision_);
     observed_slots_revision_ = State<std::uint64_t>(slots_revision_);
     observed_nav_request_ = State<ProgrammaticNavRequest>(nav_request_);
@@ -405,6 +406,30 @@ VideoFeedProgress FeedEngine::Progress() const {
   }
   VideoFeedProgress value = observed_progress_;
   return value;
+}
+
+Size FeedEngine::ViewportSize() const {
+  EnsureObservedStates();
+  if (!observed_viewport_size_.IsValid()) {
+    return viewport_size_;
+  }
+  Size value = observed_viewport_size_;
+  return value;
+}
+
+void FeedEngine::SetViewportSize(Size size) {
+  if (closed_ || !std::isfinite(size.width) || !std::isfinite(size.height) || size.width <= 0.0F ||
+      size.height <= 0.0F) {
+    return;
+  }
+  if (std::abs(size.width - viewport_size_.width) < 0.5F && std::abs(size.height - viewport_size_.height) < 0.5F) {
+    return;
+  }
+  viewport_size_ = size;
+  EnsureObservedStates();
+  if (observed_viewport_size_.IsValid()) {
+    observed_viewport_size_ = viewport_size_;
+  }
 }
 
 media::MediaTime FeedEngine::EstimatedPosition() const {

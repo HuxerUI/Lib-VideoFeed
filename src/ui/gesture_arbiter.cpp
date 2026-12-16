@@ -15,6 +15,7 @@
 #include <huxerui/semantics.h>
 #include <huxerui/state.h>
 #include <huxerui/task.h>
+#include <huxerui/window.h>
 #include <huxerui/videofeed/slots.h>
 
 namespace huxerui::videofeed::detail {
@@ -254,6 +255,14 @@ public:
     InvalidatePaint();
   }
 
+  PaintInvalidation PrepareGeometry(ViewNode& node, TextMeasurer&) override {
+    const Rect bounds = node.Bounds();
+    if (spec_.measured_width && bounds.width > 0.0F) {
+      *spec_.measured_width = bounds.width;
+    }
+    return PaintInvalidation::None;
+  }
+
   FrameResult OnFrame(ViewNode&, const FrameInfo&) override {
     if (!spec_.active_playing || spec_.scrubbing || !spec_.engine) {
       return {};
@@ -450,7 +459,11 @@ View VideoFeedSeekBar(VideoFeedController controller, SeekScrubPolicy policy) {
         }.Key("videofeed.seekbar.preview").With(Padding(EdgeInsets{.bottom = 8.0F})));
   }
   column_children.push_back(std::move(track));
-  return Column(std::move(column_children)).With(CrossAlign(CrossAxisAlignment::Stretch));
+  return Column(std::move(column_children))
+      .With(
+          CrossAlign(CrossAxisAlignment::Stretch),
+          SafeAreaPadding{.top = false, .right = true, .bottom = true, .left = true}
+      );
 }
 
 } // namespace huxerui::videofeed

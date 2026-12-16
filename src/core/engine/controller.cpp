@@ -62,6 +62,15 @@ VideoFeedProgress VideoFeedController::Progress() const {
   return engine_ ? engine_->Progress() : VideoFeedProgress{};
 }
 
+Size VideoFeedController::ViewportSize() const {
+  return engine_ ? engine_->ViewportSize() : Size{};
+}
+
+bool VideoFeedController::IsLandscape() const {
+  const Size size = ViewportSize();
+  return size.width > size.height && size.height > 0.0F;
+}
+
 media::MediaTime VideoFeedController::EstimatedPosition() const {
   return engine_ ? engine_->EstimatedPosition() : media::MediaTime{};
 }

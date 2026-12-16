@@ -81,6 +81,10 @@ public:
 
   VideoFeedProgress Progress() const;
 
+  Size ViewportSize() const;
+
+  void SetViewportSize(Size size);
+
   media::MediaTime EstimatedPosition() const;
 
   std::optional<media::MediaPlayer> ActivePlayer() const;
@@ -316,11 +320,13 @@ private:
 
   VideoFeedSnapshot snapshot_;
   VideoFeedProgress progress_;
+  Size viewport_size_{};
   std::uint64_t items_revision_ = 0;
   std::uint64_t slots_revision_ = 0;
   ProgrammaticNavRequest nav_request_{};
   mutable State<VideoFeedSnapshot> observed_snapshot_;
   mutable State<VideoFeedProgress> observed_progress_;
+  mutable State<Size> observed_viewport_size_;
   mutable State<std::uint64_t> observed_items_revision_;
   mutable State<std::uint64_t> observed_slots_revision_;
   mutable State<ProgrammaticNavRequest> observed_nav_request_;

@@ -2,6 +2,7 @@
 #include <huxerui/media_player.h>
 #include <huxerui/videofeed.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -261,23 +262,24 @@ View MiniPlayIcon(float size = 14.0F) {
       .With(Frame{.width = size, .height = size});
 }
 
-View RailActionItem(View icon, std::string label, std::function<void()> on_tap) {
+View RailActionItem(View icon, std::string label, std::function<void()> on_tap, bool compact = false) {
+  const float button_size = compact ? 36.0F : 44.0F;
   return Column {
     Stack {
       std::move(icon),
     }.With(
-        Frame{.width = 44.0F, .height = 44.0F},
+        Frame{.width = button_size, .height = button_size},
         Align(HorizontalAlignment::Center, VerticalAlignment::Center),
         Background(Color::Rgb(0, 0, 0, 0.28F)),
-        CornerRadius(22.0F),
+        CornerRadius(button_size * 0.5F),
         Border{.color = Color::Rgb(255, 255, 255, 0.14F), .width = 1.0F}
     ),
     Text(std::move(label))
-        .Style(TextStyle{.font = Font::System(11.0F).WithWeight(FontWeight::Medium),
+        .Style(TextStyle{.font = Font::System(compact ? 10.0F : 11.0F).WithWeight(FontWeight::Medium),
                          .foreground = Color::Rgb(255, 255, 255, 0.94F)}),
   }
       .With(
-          Spacing(4.0F),
+          Spacing(compact ? 2.0F : 4.0F),
           CrossAlign(CrossAxisAlignment::Center),
           PointerCursor(PointerCursorKind::Hand)
       )
@@ -285,38 +287,42 @@ View RailActionItem(View icon, std::string label, std::function<void()> on_tap) 
 }
 
 View CreatorAvatarBadge(const std::string& initials, Color start, Color end, bool followed,
-                        std::function<void()> on_toggle_follow) {
+                        std::function<void()> on_toggle_follow, bool compact = false) {
+  const float avatar_size = compact ? 36.0F : 46.0F;
+  const float badge_size = compact ? 16.0F : 20.0F;
   return Stack {
     Stack {
       Text(initials)
-          .Style(TextStyle{.font = Font::System(15.0F).WithWeight(FontWeight::Bold), .foreground = Color::White()}),
+          .Style(TextStyle{.font = Font::System(compact ? 13.0F : 15.0F).WithWeight(FontWeight::Bold),
+                           .foreground = Color::White()}),
     }.With(
-        Frame{.width = 46.0F, .height = 46.0F},
+        Frame{.width = avatar_size, .height = avatar_size},
         Align(HorizontalAlignment::Center, VerticalAlignment::Center),
         Background(LinearGradient{
             .start = {0.0F, 0.0F},
             .end = {1.0F, 1.0F},
             .stops = {{0.0F, start}, {1.0F, end}},
         }),
-        CornerRadius(23.0F),
-        Border{.color = Color::White(), .width = 2.0F}
+        CornerRadius(avatar_size * 0.5F),
+        Border{.color = Color::White(), .width = compact ? 1.5F : 2.0F}
     ),
     Column {
       Spacer(),
       Stack {
         Text(followed ? "✓" : "+")
-            .Style(TextStyle{.font = Font::System(11.0F).WithWeight(FontWeight::Bold), .foreground = Color::White()}),
+            .Style(TextStyle{.font = Font::System(compact ? 9.5F : 11.0F).WithWeight(FontWeight::Bold),
+                             .foreground = Color::White()}),
       }.With(
-          Frame{.width = 20.0F, .height = 20.0F},
+          Frame{.width = badge_size, .height = badge_size},
           Align(HorizontalAlignment::Center, VerticalAlignment::Center),
           Background(followed ? Color::Rgb(46, 204, 113) : Color::Rgb(254, 44, 85)),
-          CornerRadius(10.0F),
+          CornerRadius(badge_size * 0.5F),
           Border{.color = Color::Rgb(16, 16, 22), .width = 1.5F}
       ),
     }.With(CrossAlign(CrossAxisAlignment::Center)),
   }
       .With(
-          Frame{.width = 48.0F, .height = 54.0F},
+          Frame{.width = compact ? 38.0F : 48.0F, .height = compact ? 43.0F : 54.0F},
           Align(HorizontalAlignment::Center, VerticalAlignment::Start),
           PointerCursor(PointerCursorKind::Hand)
       )
@@ -483,7 +489,7 @@ std::vector<FeedItem> BuildForYouFeedItems() {
 
 [[huxerui::composable]]
 View EpisodeDrawerSheet(const std::vector<FeedItem>& episodes, State<std::unordered_set<std::string>> unlocked,
-                        std::size_t active_index,
+                        std::size_t active_index, Size viewport_size,
                         std::function<void(std::size_t, std::optional<media::MediaTime>)> on_pick) {
   std::vector<View> tiles;
   tiles.reserve(episodes.size());
@@ -547,6 +553,10 @@ View EpisodeDrawerSheet(const std::vector<FeedItem>& episodes, State<std::unorde
             .OnClick([on_pick, i] { on_pick(i, std::nullopt); }));
   }
 
+  const float list_height =
+      viewport_size.height > 0.0F ? std::clamp(viewport_size.height * 0.42F, 128.0F, 276.0F) : 276.0F;
+  const bool compact = viewport_size.width > viewport_size.height && viewport_size.height > 0.0F;
+
   return Column {
     Row {
       Column {
@@ -576,10 +586,11 @@ View EpisodeDrawerSheet(const std::vector<FeedItem>& episodes, State<std::unorde
           )
           .OnClick([on_pick] { on_pick(17, media::MediaTime{42.5}); }),
     }.With(CrossAlign(CrossAxisAlignment::Center)),
-    ScrollView(Flow(std::move(tiles)).With(Spacing(8.0F))).With(Frame{.height = 276.0F}),
+    ScrollView(Flow(std::move(tiles)).With(Spacing(8.0F))).With(Frame{.height = list_height}),
   }.With(
-      Spacing(14.0F),
-      Padding(EdgeInsets{.top = 6.0F, .right = 16.0F, .bottom = 20.0F, .left = 16.0F}),
+      Spacing(compact ? 10.0F : 14.0F),
+      Padding(EdgeInsets{.top = 6.0F, .right = 16.0F, .bottom = compact ? 12.0F : 20.0F, .left = 16.0F}),
+      SafeAreaPadding{.top = false, .right = true, .bottom = true, .left = true},
       Background(Color::Rgb(20, 22, 30)),
       CrossAlign(CrossAxisAlignment::Stretch)
   );
@@ -636,11 +647,12 @@ View DramaFeedStage(bool is_active, bool show_back_button, std::size_t initial_e
                        const auto ctrl = ctx.controller;
                        const auto snap = ctrl.Snapshot();
                        const std::size_t idx = ctx.index;
+                       const bool landscape = ctx.IsLandscape();
 
                        auto open_drawer = [sheets, episodes, unlocked_episodes, ctrl, idx] {
                          sheets.Show([episodes, unlocked_episodes, ctrl, idx](BottomSheetContext sheet) {
                            return EpisodeDrawerSheet(
-                               episodes.Get(), unlocked_episodes, idx,
+                               episodes.Get(), unlocked_episodes, idx, ctrl.ViewportSize(),
                                [ctrl, sheet](std::size_t target_idx, std::optional<media::MediaTime> resume_pos) {
                                  sheet.Dismiss();
                                  ctrl.JumpTo(target_idx, {
@@ -652,13 +664,47 @@ View DramaFeedStage(bool is_active, bool show_back_button, std::size_t initial_e
                          });
                        };
 
+                       std::vector<View> rail_actions;
+                       rail_actions.push_back(RailActionItem(
+                           HeartIcon(liked, landscape ? 21.0F : 26.0F),
+                           FormatCount(18200 + ep_num * 37 + (liked ? 1 : 0)),
+                           [liked_ids, id] {
+                             liked_ids.Update([&](auto& set) {
+                               if (set.contains(id)) {
+                                 set.erase(id);
+                               } else {
+                                 set.insert(id);
+                               }
+                             });
+                           },
+                           landscape));
+                       rail_actions.push_back(
+                           RailActionItem(EpisodesIcon(landscape ? 18.0F : 22.0F), "选集", open_drawer, landscape));
+                       rail_actions.push_back(RailActionItem(
+                           SpeakerIcon(snap.muted, landscape ? 18.0F : 22.0F), snap.muted ? "静音" : "声音",
+                           [ctrl, snap] { ctrl.SetMuted(!snap.muted); }, landscape));
+                       rail_actions.push_back(RailActionItem(
+                           Text(FormatRateLabel(snap.base_playback_rate))
+                               .Style(TextStyle{.font = Font::System(landscape ? 11.5F : 13.0F)
+                                                            .WithWeight(FontWeight::Bold),
+                                                .foreground = Color::White()}),
+                           "倍速",
+                           [ctrl, snap] { ctrl.SetPlaybackRate(NextPlaybackRate(snap.base_playback_rate)); },
+                           landscape));
+                       View action_rail =
+                           landscape
+                               ? View(Row(std::move(rail_actions))
+                                          .With(Spacing(10.0F), CrossAlign(CrossAxisAlignment::Center)))
+                               : View(Column(std::move(rail_actions))
+                                          .With(Spacing(14.0F), CrossAlign(CrossAxisAlignment::Center)));
+
                        return Stack {
                          // Subtle bottom scrim so white text stays readable over bright scenes
                          Column {
                            Spacer(),
                            Canvas([](PaintContext&, Size) {})
                                .With(
-                                   Frame{.height = 240.0F},
+                                   Frame{.height = landscape ? 148.0F : 240.0F},
                                    Background(LinearGradient{
                                        .start = {0.5F, 0.0F},
                                        .end = {0.5F, 1.0F},
@@ -692,12 +738,13 @@ View DramaFeedStage(bool is_active, bool show_back_button, std::size_t initial_e
                                      : Canvas([](PaintContext&, Size) {}).With(Frame{.width = 0.0F, .height = 0.0F}),
                                }.With(Spacing(6.0F), CrossAlign(CrossAxisAlignment::Center)),
                                Text(meta ? meta->series_title : "霓虹港迷踪")
-                                   .Style(TextStyle{.font = Font::System(17.0F).WithWeight(FontWeight::Bold),
+                                   .Style(TextStyle{.font = Font::System(landscape ? 15.0F : 17.0F)
+                                                                .WithWeight(FontWeight::Bold),
                                                     .foreground = Color::White()}),
                                Text(meta ? meta->subtitle : "")
-                                   .Style(TextStyle{.font = Font::System(13.0F),
+                                   .Style(TextStyle{.font = Font::System(landscape ? 12.0F : 13.0F),
                                                     .foreground = Color::Rgb(255, 255, 255, 0.84F)})
-                                   .LineLimit(2),
+                                   .LineLimit(landscape ? 1 : 2),
                                // Sleek frosted episode-picker bar (replaces plain Button)
                                Row {
                                  EpisodesIcon(16.0F),
@@ -712,40 +759,23 @@ View DramaFeedStage(bool is_active, bool show_back_button, std::size_t initial_e
                                    .With(
                                        Spacing(8.0F),
                                        CrossAlign(CrossAxisAlignment::Center),
-                                       Padding(EdgeInsets::Symmetric(12.0F, 8.0F)),
+                                       Padding(EdgeInsets::Symmetric(12.0F, landscape ? 6.0F : 8.0F)),
                                        Background(Color::Rgb(18, 20, 28, 0.62F)),
                                        CornerRadius(10.0F),
                                        Border{.color = Color::Rgb(255, 255, 255, 0.16F), .width = 1.0F},
                                        PointerCursor(PointerCursorKind::Hand)
                                    )
                                    .OnClick(open_drawer),
-                             }.With(Spacing(7.0F), Grow(1.0F)),
-                             // Right-side floating vertical icon rail
-                             Column {
-                               RailActionItem(HeartIcon(liked, 26.0F), FormatCount(18200 + ep_num * 37 + (liked ? 1 : 0)),
-                                              [liked_ids, id] {
-                                                liked_ids.Update([&](auto& set) {
-                                                  if (set.contains(id)) {
-                                                    set.erase(id);
-                                                  } else {
-                                                    set.insert(id);
-                                                  }
-                                                });
-                                              }),
-                               RailActionItem(EpisodesIcon(22.0F), "选集", open_drawer),
-                               RailActionItem(SpeakerIcon(snap.muted, 22.0F), snap.muted ? "静音" : "声音",
-                                              [ctrl, snap] { ctrl.SetMuted(!snap.muted); }),
-                               RailActionItem(
-                                   Text(FormatRateLabel(snap.base_playback_rate))
-                                       .Style(TextStyle{.font = Font::System(13.0F).WithWeight(FontWeight::Bold),
-                                                        .foreground = Color::White()}),
-                                   "倍速",
-                                   [ctrl, snap] { ctrl.SetPlaybackRate(NextPlaybackRate(snap.base_playback_rate)); }),
-                             }.With(Spacing(14.0F), CrossAlign(CrossAxisAlignment::Center)),
+                             }.With(Spacing(landscape ? 5.0F : 7.0F), Grow(1.0F)),
+                             std::move(action_rail),
                            }.With(
                                Spacing(14.0F),
                                CrossAlign(CrossAxisAlignment::End),
-                               Padding(EdgeInsets{.top = 0.0F, .right = 12.0F, .bottom = 42.0F, .left = 14.0F})
+                               Padding(EdgeInsets{.top = 0.0F,
+                                                  .right = landscape ? 16.0F : 12.0F,
+                                                  .bottom = landscape ? 28.0F : 42.0F,
+                                                  .left = landscape ? 16.0F : 14.0F}),
+                               SafeAreaPadding{.top = false, .right = true, .bottom = true, .left = true}
                            ),
                          },
                        }.With(
@@ -758,15 +788,17 @@ View DramaFeedStage(bool is_active, bool show_back_button, std::size_t initial_e
                        const auto ctrl = ctx.controller;
                        const auto ticket = ctx.ticket_id;
                        const bool is_trial_end = (ctx.reason_code == "vip_trial");
+                       const bool landscape = ctx.IsLandscape();
 
                        return Stack {
                          Column {
-                           CrownIcon(36.0F),
+                           CrownIcon(landscape ? 28.0F : 36.0F),
                            Text(is_trial_end ? "免费 15 秒试看已结束" : "VIP 专属剧集")
-                               .Style(TextStyle{.font = Font::System(18.0F).WithWeight(FontWeight::Bold),
+                               .Style(TextStyle{.font = Font::System(landscape ? 16.0F : 18.0F)
+                                                            .WithWeight(FontWeight::Bold),
                                                 .foreground = Color::White()}),
                            Text("解锁后原地立即续播，无需重新加载播放器。")
-                               .Style(TextStyle{.font = Font::System(13.0F),
+                               .Style(TextStyle{.font = Font::System(landscape ? 12.0F : 13.0F),
                                                 .foreground = Color::Rgb(255, 255, 255, 0.78F)}),
                            // Styled golden gradient unlock capsule (replaces raw Button)
                            Stack {
@@ -775,7 +807,7 @@ View DramaFeedStage(bool is_active, bool show_back_button, std::size_t initial_e
                                                   .foreground = Color::Rgb(36, 22, 4)}),
                            }
                                .With(
-                                   Padding(EdgeInsets::Symmetric(24.0F, 11.0F)),
+                                   Padding(EdgeInsets::Symmetric(24.0F, landscape ? 9.0F : 11.0F)),
                                    Align(HorizontalAlignment::Center, VerticalAlignment::Center),
                                    Background(LinearGradient{
                                        .start = {0.0F, 0.0F},
@@ -802,16 +834,17 @@ View DramaFeedStage(bool is_active, bool show_back_button, std::size_t initial_e
                                  ctrl.ResolveInterception(ticket, InterceptAllow{});
                                }),
                          }.With(
-                             Spacing(12.0F),
+                             Spacing(landscape ? 8.0F : 12.0F),
                              CrossAlign(CrossAxisAlignment::Center),
-                             Padding(24.0F),
+                             Padding(landscape ? 18.0F : 24.0F),
                              Background(Color::Rgb(18, 16, 28, 0.90F)),
                              CornerRadius(20.0F),
                              Border{.color = Color::Rgb(255, 210, 108, 0.32F), .width = 1.0F}
                          ),
                        }.With(
                            Align(HorizontalAlignment::Center, VerticalAlignment::Center),
-                           Padding(24.0F)
+                           Padding(landscape ? 14.0F : 24.0F),
+                           SafeAreaPadding{}
                        );
                      },
                      .viewport_overlay = [show_back_button, on_back, qoe_hud](const VideoFeedController& ctrl) -> View {
@@ -819,6 +852,7 @@ View DramaFeedStage(bool is_active, bool show_back_button, std::size_t initial_e
                          return Canvas([](PaintContext&, Size) {}).With(Frame{.width = 0.0F, .height = 0.0F});
                        }
                        const auto snap = ctrl.Snapshot();
+                       const bool landscape = ctrl.IsLandscape();
                        return Column {
                          Row {
                            Stack {
@@ -849,8 +883,11 @@ View DramaFeedStage(bool is_active, bool show_back_button, std::size_t initial_e
                          }.With(
                              Spacing(10.0F),
                              CrossAlign(CrossAxisAlignment::Center),
-                             Padding(EdgeInsets{.top = 14.0F, .right = 14.0F, .bottom = 8.0F, .left = 14.0F}),
-                             SafeAreaPadding{.top = true}
+                             Padding(EdgeInsets{.top = landscape ? 8.0F : 14.0F,
+                                                .right = 14.0F,
+                                                .bottom = 8.0F,
+                                                .left = 14.0F}),
+                             SafeAreaPadding{.top = true, .right = true, .bottom = false, .left = true}
                          ),
                          Spacer(),
                        };
@@ -904,6 +941,7 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                        const auto id = ctx.item.id;
                        const auto ctrl = ctx.controller;
                        const auto snap = ctrl.Snapshot();
+                       const bool landscape = ctx.IsLandscape();
 
                        std::vector<View> left_column;
                        left_column.push_back(
@@ -917,13 +955,14 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                                ));
                        left_column.push_back(
                            Text(author)
-                               .Style(TextStyle{.font = Font::System(17.0F).WithWeight(FontWeight::Bold),
+                               .Style(TextStyle{.font = Font::System(landscape ? 15.0F : 17.0F)
+                                                            .WithWeight(FontWeight::Bold),
                                                 .foreground = Color::White()}));
                        left_column.push_back(
                            Text(meta ? meta->caption : "")
-                               .Style(TextStyle{.font = Font::System(13.0F),
+                               .Style(TextStyle{.font = Font::System(landscape ? 12.0F : 13.0F),
                                                 .foreground = Color::Rgb(255, 255, 255, 0.86F)})
-                               .LineLimit(2));
+                               .LineLimit(landscape ? 1 : 2));
 
                        if (meta && meta->drama_episode_index.has_value()) {
                          const std::size_t ep_index = *meta->drama_episode_index;
@@ -949,7 +988,7 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                                  .With(
                                      Spacing(8.0F),
                                      CrossAlign(CrossAxisAlignment::Center),
-                                     Padding(EdgeInsets::Symmetric(10.0F, 8.0F)),
+                                     Padding(EdgeInsets::Symmetric(10.0F, landscape ? 6.0F : 8.0F)),
                                      Background(Color::Rgb(18, 20, 28, 0.62F)),
                                      CornerRadius(12.0F),
                                      Border{.color = Color::Rgb(255, 255, 255, 0.18F), .width = 1.0F},
@@ -965,13 +1004,59 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                                  }));
                        }
 
+                       std::vector<View> rail_actions;
+                       rail_actions.push_back(CreatorAvatarBadge(
+                           meta ? meta->initials : "H",
+                           meta ? meta->avatar_start : Color::Rgb(254, 44, 85),
+                           meta ? meta->avatar_end : Color::Rgb(118, 75, 255),
+                           followed,
+                           [followed_authors, author] {
+                             followed_authors.Update([&](auto& set) {
+                               if (set.contains(author)) {
+                                 set.erase(author);
+                               } else {
+                                 set.insert(author);
+                               }
+                             });
+                           },
+                           landscape));
+                       rail_actions.push_back(RailActionItem(
+                           HeartIcon(liked, landscape ? 21.0F : 26.0F), FormatCount(like_count),
+                           [liked_ids, id] {
+                             liked_ids.Update([&](auto& set) {
+                               if (set.contains(id)) {
+                                 set.erase(id);
+                               } else {
+                                 set.insert(id);
+                               }
+                             });
+                           },
+                           landscape));
+                       rail_actions.push_back(RailActionItem(
+                           SpeakerIcon(snap.muted, landscape ? 18.0F : 22.0F), snap.muted ? "静音" : "声音",
+                           [ctrl, snap] { ctrl.SetMuted(!snap.muted); }, landscape));
+                       rail_actions.push_back(RailActionItem(
+                           Text(FormatRateLabel(snap.base_playback_rate))
+                               .Style(TextStyle{.font = Font::System(landscape ? 11.5F : 13.0F)
+                                                            .WithWeight(FontWeight::Bold),
+                                                .foreground = Color::White()}),
+                           "倍速",
+                           [ctrl, snap] { ctrl.SetPlaybackRate(NextPlaybackRate(snap.base_playback_rate)); },
+                           landscape));
+                       View action_rail =
+                           landscape
+                               ? View(Row(std::move(rail_actions))
+                                          .With(Spacing(10.0F), CrossAlign(CrossAxisAlignment::Center)))
+                               : View(Column(std::move(rail_actions))
+                                          .With(Spacing(14.0F), CrossAlign(CrossAxisAlignment::Center)));
+
                        return Stack {
                          // Subtle bottom scrim for legibility
                          Column {
                            Spacer(),
                            Canvas([](PaintContext&, Size) {})
                                .With(
-                                   Frame{.height = 230.0F},
+                                   Frame{.height = landscape ? 144.0F : 230.0F},
                                    Background(LinearGradient{
                                        .start = {0.5F, 0.0F},
                                        .end = {0.5F, 1.0F},
@@ -982,45 +1067,16 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                          Column {
                            Spacer(),
                            Row {
-                             Column(std::move(left_column)).With(Spacing(7.0F), Grow(1.0F)),
-                             // Right-side TikTok/Douyin style floating icon rail (zero Buttons!)
-                             Column {
-                               CreatorAvatarBadge(
-                                   meta ? meta->initials : "H",
-                                   meta ? meta->avatar_start : Color::Rgb(254, 44, 85),
-                                   meta ? meta->avatar_end : Color::Rgb(118, 75, 255),
-                                   followed,
-                                   [followed_authors, author] {
-                                     followed_authors.Update([&](auto& set) {
-                                       if (set.contains(author)) {
-                                         set.erase(author);
-                                       } else {
-                                         set.insert(author);
-                                       }
-                                     });
-                                   }),
-                               RailActionItem(HeartIcon(liked, 26.0F), FormatCount(like_count), [liked_ids, id] {
-                                 liked_ids.Update([&](auto& set) {
-                                   if (set.contains(id)) {
-                                     set.erase(id);
-                                   } else {
-                                     set.insert(id);
-                                   }
-                                 });
-                               }),
-                               RailActionItem(SpeakerIcon(snap.muted, 22.0F), snap.muted ? "静音" : "声音",
-                                              [ctrl, snap] { ctrl.SetMuted(!snap.muted); }),
-                               RailActionItem(
-                                   Text(FormatRateLabel(snap.base_playback_rate))
-                                       .Style(TextStyle{.font = Font::System(13.0F).WithWeight(FontWeight::Bold),
-                                                        .foreground = Color::White()}),
-                                   "倍速",
-                                   [ctrl, snap] { ctrl.SetPlaybackRate(NextPlaybackRate(snap.base_playback_rate)); }),
-                             }.With(Spacing(14.0F), CrossAlign(CrossAxisAlignment::Center)),
+                             Column(std::move(left_column)).With(Spacing(landscape ? 5.0F : 7.0F), Grow(1.0F)),
+                             std::move(action_rail),
                            }.With(
                                Spacing(14.0F),
                                CrossAlign(CrossAxisAlignment::End),
-                               Padding(EdgeInsets{.top = 0.0F, .right = 12.0F, .bottom = 42.0F, .left = 14.0F})
+                               Padding(EdgeInsets{.top = 0.0F,
+                                                  .right = landscape ? 16.0F : 12.0F,
+                                                  .bottom = landscape ? 28.0F : 42.0F,
+                                                  .left = landscape ? 16.0F : 14.0F}),
+                               SafeAreaPadding{.top = false, .right = true, .bottom = true, .left = true}
                            ),
                          },
                        }.With(
@@ -1031,6 +1087,7 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                      .custom_card_builder = [](const CustomCardContext& ctx) {
                        const auto* payload = ctx.card.PayloadAs<PromoCardPayload>();
                        const auto ctrl = ctx.controller;
+                       const bool landscape = ctx.IsLandscape();
                        return Stack {
                          Column {
                            Text(payload ? payload->badge : "FEATURED")
@@ -1042,10 +1099,11 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                                    CornerRadius(10.0F)
                                ),
                            Text(payload ? payload->headline : "异构推荐卡片")
-                               .Style(TextStyle{.font = Font::System(23.0F).WithWeight(FontWeight::Bold),
+                               .Style(TextStyle{.font = Font::System(landscape ? 19.0F : 23.0F)
+                                                            .WithWeight(FontWeight::Bold),
                                                 .foreground = Color::White()}),
                            Text(payload ? payload->subtitle : "")
-                               .Style(TextStyle{.font = Font::System(14.0F),
+                               .Style(TextStyle{.font = Font::System(landscape ? 12.5F : 14.0F),
                                                 .foreground = Color::Rgb(255, 255, 255, 0.78F)}),
                            Row {
                              Text("不占用硬解槽位")
@@ -1072,7 +1130,7 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                                                   .foreground = Color::White()}),
                            }
                                .With(
-                                   Padding(EdgeInsets::Symmetric(24.0F, 12.0F)),
+                                   Padding(EdgeInsets::Symmetric(24.0F, landscape ? 9.0F : 12.0F)),
                                    Align(HorizontalAlignment::Center, VerticalAlignment::Center),
                                    Background(LinearGradient{
                                        .start = {0.0F, 0.0F},
@@ -1084,9 +1142,9 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                                )
                                .OnClick([ctrl] { ctrl.NextPage(true); }),
                          }.With(
-                             Spacing(16.0F),
+                             Spacing(landscape ? 10.0F : 16.0F),
                              CrossAlign(CrossAxisAlignment::Center),
-                             Padding(28.0F),
+                             Padding(landscape ? 18.0F : 28.0F),
                              Background(Color::Rgb(26, 28, 46, 0.86F)),
                              CornerRadius(24.0F),
                              Border{.color = Color::Rgb(255, 255, 255, 0.14F), .width = 1.0F}
@@ -1098,7 +1156,8 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                                .stops = {{0.0F, Color::Rgb(12, 16, 30)}, {1.0F, Color::Rgb(28, 22, 54)}},
                            }),
                            Align(HorizontalAlignment::Center, VerticalAlignment::Center),
-                           Padding(24.0F)
+                           Padding(landscape ? 16.0F : 24.0F),
+                           SafeAreaPadding{}
                        );
                      },
                  },
@@ -1154,6 +1213,7 @@ View HomeFeedRoot(std::shared_ptr<HandoffCarrier> handoff, State<bool> route_on_
 
   const std::size_t current_tab = active_tab.Get();
   const bool home_visible = route_on_top.Get();
+  const bool wide_viewport = UseViewportClass() != ViewportClass::Compact;
 
   return Stack {
     IndexedPages(
@@ -1171,7 +1231,17 @@ View HomeFeedRoot(std::shared_ptr<HandoffCarrier> handoff, State<bool> route_on_
     Column {
       Column {
         Row {
-          Canvas([](PaintContext&, Size) {}).With(Frame{.width = 34.0F, .height = 34.0F}),
+          wide_viewport && show_qoe.Get()
+              ? View(Text(qoe_hud.Get() + (combo_hint.Get().empty() ? "" : " · " + combo_hint.Get()))
+                         .Style(TextStyle{.font = Font::System(10.5F).WithWeight(FontWeight::Medium),
+                                          .foreground = Color::Rgb(175, 245, 204)})
+                         .With(
+                             Padding(EdgeInsets::Symmetric(10.0F, 4.0F)),
+                             Background(Color::Rgb(12, 16, 20, 0.64F)),
+                             CornerRadius(12.0F),
+                             Border{.color = Color::Rgb(110, 240, 175, 0.22F), .width = 1.0F}
+                         ))
+              : View(Canvas([](PaintContext&, Size) {}).With(Frame{.width = 34.0F, .height = 34.0F})),
           Spacer(),
           Row {
             TopTabItem("推荐", current_tab == 0, [active_tab] { active_tab = 0; }),
@@ -1191,7 +1261,7 @@ View HomeFeedRoot(std::shared_ptr<HandoffCarrier> handoff, State<bool> route_on_
               )
               .OnClick([show_qoe] { show_qoe = !show_qoe.Get(); }),
         }.With(CrossAlign(CrossAxisAlignment::Center)),
-        show_qoe.Get()
+        !wide_viewport && show_qoe.Get()
             ? Row {
                 Spacer(),
                 Text(qoe_hud.Get() + (combo_hint.Get().empty() ? "" : " · " + combo_hint.Get()))
@@ -1207,9 +1277,12 @@ View HomeFeedRoot(std::shared_ptr<HandoffCarrier> handoff, State<bool> route_on_
               }
             : Canvas([](PaintContext&, Size) {}).With(Frame{.height = 0.0F}),
       }.With(
-          Spacing(6.0F),
-          Padding(EdgeInsets{.top = 12.0F, .right = 14.0F, .bottom = 14.0F, .left = 14.0F}),
-          SafeAreaPadding{.top = true},
+          Spacing(wide_viewport ? 2.0F : 6.0F),
+          Padding(EdgeInsets{.top = wide_viewport ? 6.0F : 12.0F,
+                             .right = 14.0F,
+                             .bottom = wide_viewport ? 8.0F : 14.0F,
+                             .left = 14.0F}),
+          SafeAreaPadding{.top = true, .right = true, .bottom = false, .left = true},
           Background(LinearGradient{
               .start = {0.5F, 0.0F},
               .end = {0.5F, 1.0F},

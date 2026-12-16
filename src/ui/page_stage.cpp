@@ -12,6 +12,7 @@
 #include <huxerui/paint.h>
 #include <huxerui/state.h>
 #include <huxerui/task.h>
+#include <huxerui/window.h>
 
 #include "core/engine/runtime_service.h"
 #include "ui/cover_cache.h"
@@ -22,11 +23,16 @@ namespace huxerui::videofeed::detail {
 namespace {
 
 ImageFit ResolveMediaFit(VideoAspectPolicy policy, std::optional<Size> video_size,
-                         std::optional<float> aspect_ratio_hint) noexcept {
+                         std::optional<float> aspect_ratio_hint, Size viewport_size) noexcept {
   if (policy == VideoAspectPolicy::AlwaysCover) {
     return ImageFit::Cover;
   }
   if (policy == VideoAspectPolicy::AlwaysContain) {
+    return ImageFit::Contain;
+  }
+  // In a landscape viewport, always use Contain so portrait videos are not heavily cropped top/bottom and landscape
+  // videos preserve full framing and subtitles across ultrawide or notched displays.
+  if (viewport_size.width > viewport_size.height && viewport_size.height > 0.0F) {
     return ImageFit::Contain;
   }
   if (video_size.has_value() && video_size->width > 0.0F && video_size->height > 0.0F) {
@@ -117,7 +123,10 @@ View DefaultStatusOverlay(const VideoOverlayContext& ctx, const VideoFeedSnapsho
                     CornerRadius(16.0F)
                 ),
             Spacer(),
-          }.With(Padding(EdgeInsets{.top = 48.0F})),
+          }.With(
+              Padding(EdgeInsets{.top = ctx.IsLandscape() ? 16.0F : 48.0F}),
+              SafeAreaPadding{.top = true, .right = true, .bottom = false, .left = true}
+          ),
           Spacer(),
         });
   }
@@ -198,10 +207,16 @@ View DefaultInterceptOverlay(const InterceptOverlayContext& ctx) {
 } // namespace
 
 [[huxerui::composable]]
-View BuildFeedPageStage(std::shared_ptr<FeedEngine> engine, VideoFeedController controller, std::size_t index,
-                        FeedItem item, VideoFeedOptions options,
+View BuildFeedPageStage(std::shared_ptr<FeedEngine> engine, std::shared_ptr<PagerSharedState> pager_shared,
+                        VideoFeedController controller, std::size_t index, FeedItem item, VideoFeedOptions options,
                         std::function<void(const DoubleTapLikeEvent&)> on_double_tap_like) {
   const VideoFeedSnapshot snap = controller.Snapshot();
+  // Subscribe to engine viewport updates so pages recompose when PrepareGeometry publishes a resize, while preferring
+  // pager_shared->viewport_size so Frame 1 of an orientation switch already composes with live layout dimensions.
+  Size viewport_size = engine->ViewportSize();
+  if (pager_shared && pager_shared->viewport_size.width > 0.0F && pager_shared->viewport_size.height > 0.0F) {
+    viewport_size = pager_shared->viewport_size;
+  }
   const bool is_primary = (snap.current_item_id == item.id);
 
   // Heterogeneous non-video card: bypass video surface, cover fade, and video gesture arbiter completely.
@@ -213,6 +228,7 @@ View BuildFeedPageStage(std::shared_ptr<FeedEngine> engine, VideoFeedController 
           .card = *card,
           .is_primary = is_primary,
           .controller = controller,
+          .viewport_size = viewport_size,
       });
     }
     return Stack {
@@ -252,7 +268,7 @@ View BuildFeedPageStage(std::shared_ptr<FeedEngine> engine, VideoFeedController 
       video_ready_on_screen, binding.skip_cover_fade);
 
   const VideoAspectPolicy aspect_policy = video.aspect_policy.value_or(options.default_aspect_policy);
-  const ImageFit fit = ResolveMediaFit(aspect_policy, binding.video_size, video.aspect_ratio_hint);
+  const ImageFit fit = ResolveMediaFit(aspect_policy, binding.video_size, video.aspect_ratio_hint, viewport_size);
 
   std::vector<View> stage_layers;
   stage_layers.reserve(6);
@@ -301,6 +317,7 @@ View BuildFeedPageStage(std::shared_ptr<FeedEngine> engine, VideoFeedController 
       .phase = page_phase,
       .is_speed_boosting = is_primary && snap.is_speed_boosting,
       .is_scrubbing = is_primary && snap.is_scrubbing,
+      .viewport_size = viewport_size,
   };
 
   // Layer 4: Pluggable business foreground overlay & playback status feedback.
@@ -331,6 +348,7 @@ View BuildFeedPageStage(std::shared_ptr<FeedEngine> engine, VideoFeedController 
         .ticket_id = snap.active_intercept_ticket.value_or(0),
         .reason_code = snap.intercept_reason_code.value_or("locked"),
         .controller = controller,
+        .viewport_size = viewport_size,
     };
     if (options.slots.intercept_overlay) {
       stage_layers.push_back(

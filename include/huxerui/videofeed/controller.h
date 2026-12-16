@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include <huxerui/geometry.h>
 #include <huxerui/media_player.h>
 #include <huxerui/task.h>
 #include <huxerui/videofeed/events.h>
@@ -273,6 +274,19 @@ public:
   /// Reading during composition subscribes that scope to progress updates; confine reads to small seek-bar views.
   /// @return Value copy of the current VideoFeedProgress.
   VideoFeedProgress Progress() const;
+
+  /// @brief Reads the latest logical viewport size of the mounted VideoFeed container in DIPs.
+  ///
+  /// Returns `{0, 0}` before first layout. Reading during HuxerUI composition subscribes the current scope only to
+  /// viewport size changes (such as device rotation, foldable transitions, or window resizes).
+  /// @return Current logical viewport size in DIPs.
+  Size ViewportSize() const;
+
+  /// @brief Reports whether the mounted VideoFeed viewport is currently wider than it is tall.
+  ///
+  /// Reading during HuxerUI composition subscribes the current scope to viewport size changes.
+  /// @return True when ViewportSize() has positive height and width > height; false otherwise.
+  bool IsLandscape() const;
 
   /// @brief Computes a smooth extrapolated timeline position from MediaPlayer::EstimatedPosition() without polling.
   /// @return Estimated current media position, or scrub preview position while actively scrubbing.
