@@ -415,6 +415,32 @@ std::vector<FeedItem> BuildForYouFeedItems() {
     });
   };
 
+  add_video("island_surf", "https://videos.pexels.com/video-files/19677277/19677277-hd_720_1280_25fps.mp4",
+            "", "pexels_19677277",
+            VideoMeta{
+                .author = "@reefbreak",
+                .initials = "R",
+                .caption = "One more wave before sunset.",
+                .tag = "Island surf",
+                .avatar_start = Color::Rgb(255, 141, 83),
+                .avatar_end = Color::Rgb(239, 59, 105),
+                .initial_likes = 317,
+            },
+            9.0F / 16.0F, Color::Rgb(22, 40, 55), "video/mp4");
+
+  add_video("ocean_session", "https://videos.pexels.com/video-files/8154479/8154479-hd_720_1280_25fps.mp4",
+            "", "pexels_8154479",
+            VideoMeta{
+                .author = "@linedup",
+                .initials = "L",
+                .caption = "Paddling out past the break.",
+                .tag = "Ocean sessions",
+                .avatar_start = Color::Rgb(44, 219, 187),
+                .avatar_end = Color::Rgb(52, 91, 208),
+                .initial_likes = 528,
+            },
+            9.0F / 16.0F, Color::Rgb(22, 53, 77), "video/mp4");
+
   add_video("drama_ep_1", "https://assets.mixkit.co/videos/34487/34487-720.mp4",
             "https://assets.mixkit.co/videos/34487/34487-thumb-720-0.jpg", "drama_ep_1",
             VideoMeta{
@@ -1033,14 +1059,14 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                            },
                            landscape));
                        rail_actions.push_back(RailActionItem(
-                           SpeakerIcon(snap.muted, landscape ? 18.0F : 22.0F), snap.muted ? "静音" : "声音",
+                           SpeakerIcon(snap.muted, landscape ? 18.0F : 22.0F), snap.muted ? "Muted" : "Sound",
                            [ctrl, snap] { ctrl.SetMuted(!snap.muted); }, landscape));
                        rail_actions.push_back(RailActionItem(
                            Text(FormatRateLabel(snap.base_playback_rate))
                                .Style(TextStyle{.font = Font::System(landscape ? 11.5F : 13.0F)
                                                             .WithWeight(FontWeight::Bold),
                                                 .foreground = Color::White()}),
-                           "倍速",
+                           "Speed",
                            [ctrl, snap] { ctrl.SetPlaybackRate(NextPlaybackRate(snap.base_playback_rate)); },
                            landscape));
                        View action_rail =
@@ -1209,7 +1235,7 @@ View HomeFeedRoot(std::shared_ptr<HandoffCarrier> handoff, State<bool> route_on_
                   State<std::string> combo_hint) {
   auto nav = UseNavigation<DramaRoute>();
   auto active_tab = UseState<std::size_t>(0);
-  auto show_qoe = UseState(true);
+  auto show_qoe = UseState(false);
 
   const std::size_t current_tab = active_tab.Get();
   const bool home_visible = route_on_top.Get();
@@ -1244,8 +1270,8 @@ View HomeFeedRoot(std::shared_ptr<HandoffCarrier> handoff, State<bool> route_on_
               : View(Canvas([](PaintContext&, Size) {}).With(Frame{.width = 34.0F, .height = 34.0F})),
           Spacer(),
           Row {
-            TopTabItem("推荐", current_tab == 0, [active_tab] { active_tab = 0; }),
-            TopTabItem("短剧", current_tab == 1, [active_tab] { active_tab = 1; }),
+            TopTabItem("For You", current_tab == 0, [active_tab] { active_tab = 0; }),
+            TopTabItem("Short Drama", current_tab == 1, [active_tab] { active_tab = 1; }),
           }.With(Spacing(8.0F), CrossAlign(CrossAxisAlignment::Center)),
           Spacer(),
           Stack {
@@ -1343,7 +1369,7 @@ const Application application{
     {
         .window = {
             .title = "VideoFeed Preview",
-            .initial_size = {412.0F, 820.0F},
+            .initial_size = {396.0F, 704.0F},
         },
         .application_hooks = {
             huxerui::media::Install,

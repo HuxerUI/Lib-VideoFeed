@@ -11,6 +11,16 @@ bounded hardware decoder usage on low-memory devices.
 - Umbrella header: `<huxerui/videofeed.h>`
 - Android Library ID: `org.huxerui.lib.videofeed`
 
+## Showcase
+
+![A double tap likes a surfing clip, a swipe opens the next video, and a long press doubles the playback speed](docs/showcase/swipe-and-hold.webp)
+
+Double-tap to like the first clip, then swipe up to the next one. Hold for **2× playback** and
+release to return to normal speed. Swipe back to see that the first clip is still liked.
+
+Footage by [Lukas Faust](https://www.pexels.com/video/surfer-19677277/) and
+[Kampus Production](https://www.pexels.com/video/a-man-enjoying-paddling-on-a-surfboard-8154479/) on Pexels.
+
 ## Integration
 
 Use CMake 3.20 or later and load the HuxerUI SDK with `find_package(HuxerUI CONFIG REQUIRED)`. Add **one** of the
@@ -201,7 +211,10 @@ Playback and disk caching delegate directly to `HuxerUI::Media`:
 
 ## Preview
 
-The [preview app](examples/preview) demonstrates a full-screen multi-tab feed (`For You` and `Short Drama`) including
+The [preview app](examples/preview) opens with the two surfing videos shown above. It streams the clips from
+Pexels and requires an internet connection. Tap the metrics icon to show playback statistics.
+
+The app demonstrates a full-screen multi-tab feed (`For You` and `Short Drama`) including
 9:16 portrait MP4s, 16:9 landscape auto-contain fallback, HLS `.m3u8` playback, heterogeneous editorial cards,
 double-tap combo likes, long-press 2x speed boost, bottom-edge `Fast -> Exact` scrubbing, a 40-episode drawer with
 direct jump-and-resume (`JumpTo`), 15-second VIP trial gating with in-place unlock (`ResolveInterception`), cross-route
