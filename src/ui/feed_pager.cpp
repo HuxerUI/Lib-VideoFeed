@@ -157,7 +157,7 @@ public:
       }
       return available;
     }
-    if (source == ScrollSource::Drag) {
+    if (source == ScrollSource::Drag || source == ScrollSource::Gesture) {
       const float extent = ResolveExtent(node);
       if (extent <= 0.0F) {
         return 0.0F;
@@ -202,7 +202,8 @@ public:
   }
 
   void OnScrollActivity(ViewNode& node, const ScrollActivity& activity) override {
-    if (activity.axis != Axis::Vertical || activity.source != ScrollSource::Drag) {
+    if (activity.axis != Axis::Vertical ||
+        (activity.source != ScrollSource::Drag && activity.source != ScrollSource::Gesture)) {
       return;
     }
     const float extent = activity.metrics.viewport_extent > 0.0F ? activity.metrics.viewport_extent : ResolveExtent(node);
@@ -245,6 +246,9 @@ public:
 
     if (activity.phase == ScrollPhase::End && dragging_) {
       dragging_ = false;
+      if (activity.source == ScrollSource::Gesture) {
+        release_velocity_ = activity.release_velocity;
+      }
       const float anchor_offset = static_cast<float>(drag_anchor_index_) * extent;
       release_displacement_pages_ = (activity.metrics.offset - anchor_offset) / extent;
       snap_current_page_ = static_cast<float>(drag_anchor_index_) + release_displacement_pages_;
@@ -534,7 +538,7 @@ View BuildFeedViewportPager(std::shared_ptr<FeedEngine> engine, std::shared_ptr<
       .With(
           ScrollPhysics{
               .fling_enabled = false,
-              .overscroll_enabled = true,
+              .overscroll = OverscrollMode::DragOnly,
               .overscroll_resistance = 0.35F,
               .maximum_overscroll = 64.0F,
           },
