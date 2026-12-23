@@ -37,23 +37,13 @@ huxerui_add_resources(huxerui_videofeed
         NAMESPACE huxerui_videofeed
 )
 
-set(VIDEOFEED_LIB_MEDIA_SOURCE_DIR "" CACHE PATH "Optional local Lib-Media source checkout")
 if (TARGET HuxerUI::Media)
     huxerui_use_library(huxerui_videofeed PUBLIC TARGET HuxerUI::Media)
-elseif (VIDEOFEED_LIB_MEDIA_SOURCE_DIR)
-    huxerui_use_library(huxerui_videofeed PUBLIC
-            TARGET HuxerUI::Media
-            PATH "${VIDEOFEED_LIB_MEDIA_SOURCE_DIR}"
-    )
-elseif (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../Lib-Media/CMakeLists.txt")
-    huxerui_use_library(huxerui_videofeed PUBLIC
-            TARGET HuxerUI::Media
-            PATH "${CMAKE_CURRENT_SOURCE_DIR}/../Lib-Media"
-    )
 else ()
     huxerui_use_library(huxerui_videofeed PUBLIC
             TARGET HuxerUI::Media
             URL "https://github.com/HuxerUI/Lib-Media.git"
+            COMMIT "331d4ca0931e06fbe393d073ac0443c199838a7e"
     )
 endif ()
 
