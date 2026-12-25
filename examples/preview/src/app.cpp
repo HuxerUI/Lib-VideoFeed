@@ -272,7 +272,7 @@ View RailActionItem(View icon, std::string label, std::function<void()> on_tap, 
         Align(HorizontalAlignment::Center, VerticalAlignment::Center),
         Background(Color::Rgb(0, 0, 0, 0.28F)),
         CornerRadius(button_size * 0.5F),
-        Border{.color = Color::Rgb(255, 255, 255, 0.14F), .width = 1.0F}
+        Border(Color::Rgb(255, 255, 255, 0.14F), 1.0F)
     ),
     Text(std::move(label))
         .Style(TextStyle{.font = Font::System(compact ? 10.0F : 11.0F).WithWeight(FontWeight::Medium),
@@ -304,7 +304,7 @@ View CreatorAvatarBadge(const std::string& initials, Color start, Color end, boo
             .stops = {{0.0F, start}, {1.0F, end}},
         }),
         CornerRadius(avatar_size * 0.5F),
-        Border{.color = Color::White(), .width = compact ? 1.5F : 2.0F}
+        Border(Color::White(), compact ? 1.5F : 2.0F)
     ),
     Column {
       Spacer(),
@@ -317,7 +317,7 @@ View CreatorAvatarBadge(const std::string& initials, Color start, Color end, boo
           Align(HorizontalAlignment::Center, VerticalAlignment::Center),
           Background(followed ? Color::Rgb(46, 204, 113) : Color::Rgb(254, 44, 85)),
           CornerRadius(badge_size * 0.5F),
-          Border{.color = Color::Rgb(16, 16, 22), .width = 1.5F}
+          Border(Color::Rgb(16, 16, 22), 1.5F)
       ),
     }.With(CrossAlign(CrossAxisAlignment::Center)),
   }
@@ -573,7 +573,7 @@ View EpisodeDrawerSheet(const std::vector<FeedItem>& episodes, State<std::unorde
                 Align(HorizontalAlignment::Center, VerticalAlignment::Center),
                 Background(bg),
                 CornerRadius(10.0F),
-                Border{.color = border_color, .width = 1.0F},
+                Border(border_color, 1.0F),
                 PointerCursor(PointerCursorKind::Hand)
             )
             .OnClick([on_pick, i] { on_pick(i, std::nullopt); }));
@@ -788,7 +788,7 @@ View DramaFeedStage(bool is_active, bool show_back_button, std::size_t initial_e
                                        Padding(EdgeInsets::Symmetric(12.0F, landscape ? 6.0F : 8.0F)),
                                        Background(Color::Rgb(18, 20, 28, 0.62F)),
                                        CornerRadius(10.0F),
-                                       Border{.color = Color::Rgb(255, 255, 255, 0.16F), .width = 1.0F},
+                                       Border(Color::Rgb(255, 255, 255, 0.16F), 1.0F),
                                        PointerCursor(PointerCursorKind::Hand)
                                    )
                                    .OnClick(open_drawer),
@@ -865,7 +865,7 @@ View DramaFeedStage(bool is_active, bool show_back_button, std::size_t initial_e
                              Padding(landscape ? 18.0F : 24.0F),
                              Background(Color::Rgb(18, 16, 28, 0.90F)),
                              CornerRadius(20.0F),
-                             Border{.color = Color::Rgb(255, 210, 108, 0.32F), .width = 1.0F}
+                             Border(Color::Rgb(255, 210, 108, 0.32F), 1.0F)
                          ),
                        }.With(
                            Align(HorizontalAlignment::Center, VerticalAlignment::Center),
@@ -889,7 +889,7 @@ View DramaFeedStage(bool is_active, bool show_back_button, std::size_t initial_e
                                    Align(HorizontalAlignment::Center, VerticalAlignment::Center),
                                    Background(Color::Rgb(0, 0, 0, 0.48F)),
                                    CornerRadius(18.0F),
-                                   Border{.color = Color::Rgb(255, 255, 255, 0.16F), .width = 1.0F},
+                                   Border(Color::Rgb(255, 255, 255, 0.16F), 1.0F),
                                    PointerCursor(PointerCursorKind::Hand)
                                )
                                .OnClick([on_back] {
@@ -1017,7 +1017,7 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                                      Padding(EdgeInsets::Symmetric(10.0F, landscape ? 6.0F : 8.0F)),
                                      Background(Color::Rgb(18, 20, 28, 0.62F)),
                                      CornerRadius(12.0F),
-                                     Border{.color = Color::Rgb(255, 255, 255, 0.18F), .width = 1.0F},
+                                     Border(Color::Rgb(255, 255, 255, 0.18F), 1.0F),
                                      PointerCursor(PointerCursorKind::Hand)
                                  )
                                  .OnClick([handoff, ctrl, on_open_drama, ep_index] {
@@ -1173,7 +1173,7 @@ View ForYouFeedStage(bool is_active, std::shared_ptr<HandoffCarrier> handoff, St
                              Padding(landscape ? 18.0F : 28.0F),
                              Background(Color::Rgb(26, 28, 46, 0.86F)),
                              CornerRadius(24.0F),
-                             Border{.color = Color::Rgb(255, 255, 255, 0.14F), .width = 1.0F}
+                             Border(Color::Rgb(255, 255, 255, 0.14F), 1.0F)
                          ),
                        }.With(
                            Background(LinearGradient{
@@ -1265,7 +1265,7 @@ View HomeFeedRoot(std::shared_ptr<HandoffCarrier> handoff, State<bool> route_on_
                              Padding(EdgeInsets::Symmetric(10.0F, 4.0F)),
                              Background(Color::Rgb(12, 16, 20, 0.64F)),
                              CornerRadius(12.0F),
-                             Border{.color = Color::Rgb(110, 240, 175, 0.22F), .width = 1.0F}
+                             Border(Color::Rgb(110, 240, 175, 0.22F), 1.0F)
                          ))
               : View(Canvas([](PaintContext&, Size) {}).With(Frame{.width = 34.0F, .height = 34.0F})),
           Spacer(),
@@ -1282,7 +1282,7 @@ View HomeFeedRoot(std::shared_ptr<HandoffCarrier> handoff, State<bool> route_on_
                   Align(HorizontalAlignment::Center, VerticalAlignment::Center),
                   Background(show_qoe.Get() ? Color::Rgb(18, 36, 28, 0.72F) : Color::Rgb(0, 0, 0, 0.42F)),
                   CornerRadius(17.0F),
-                  Border{.color = Color::Rgb(255, 255, 255, 0.16F), .width = 1.0F},
+                  Border(Color::Rgb(255, 255, 255, 0.16F), 1.0F),
                   PointerCursor(PointerCursorKind::Hand)
               )
               .OnClick([show_qoe] { show_qoe = !show_qoe.Get(); }),
@@ -1297,7 +1297,7 @@ View HomeFeedRoot(std::shared_ptr<HandoffCarrier> handoff, State<bool> route_on_
                         Padding(EdgeInsets::Symmetric(10.0F, 4.0F)),
                         Background(Color::Rgb(12, 16, 20, 0.64F)),
                         CornerRadius(12.0F),
-                        Border{.color = Color::Rgb(110, 240, 175, 0.22F), .width = 1.0F}
+                        Border(Color::Rgb(110, 240, 175, 0.22F), 1.0F)
                     ),
                 Spacer(),
               }

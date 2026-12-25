@@ -169,7 +169,7 @@ View DefaultStatusOverlay(const VideoOverlayContext& ctx, const VideoFeedSnapsho
                     Align(HorizontalAlignment::Center, VerticalAlignment::Center),
                     Background(Color::Rgb(255, 255, 255, 0.18F)),
                     CornerRadius(16.0F),
-                    Border{.color = Color::Rgb(255, 255, 255, 0.24F), .width = 1.0F},
+                    Border(Color::Rgb(255, 255, 255, 0.24F), 1.0F),
                     PointerCursor(PointerCursorKind::Hand)
                 )
                 .OnClick([ctrl] { ctrl.RetryCurrent(); }),
@@ -179,7 +179,7 @@ View DefaultStatusOverlay(const VideoOverlayContext& ctx, const VideoFeedSnapsho
               Padding(EdgeInsets::Symmetric(24.0F, 18.0F)),
               Background(Color::Rgb(16, 18, 26, 0.84F)),
               CornerRadius(16.0F),
-              Border{.color = Color::Rgb(255, 255, 255, 0.14F), .width = 1.0F}
+              Border(Color::Rgb(255, 255, 255, 0.14F), 1.0F)
           ),
         }.With(Align(HorizontalAlignment::Center, VerticalAlignment::Center)));
   }
