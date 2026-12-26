@@ -23,7 +23,7 @@ namespace = "huxerui::videofeed"
 # cpp_modules_gen = true
 
 [dependencies]
-huxerui.huxerui = "0.9.6"
+huxerui.huxerui = "0.9.7"
 huxerui.media   = "0.1.0"
 
 [targets.huxerui_videofeed]
