@@ -24,6 +24,7 @@ namespace = "huxerui::videofeed"
 
 [dependencies]
 huxerui.huxerui = "0.9.6"
+huxerui.media   = "0.1.0"
 
 [targets.huxerui_videofeed]
 kind = "lib"
@@ -34,5 +35,9 @@ path = "modules/videofeed.cppm"
 
 [build]
 # huxerui.rules selects the sources and transforms composables.
-sources      = []
-include_dirs = ["include", "src"]
+sources              = []
+include_dirs         = ["include", "src"]
+private_include_dirs = ["src"]
+
+[target.windows.build]
+defines = ["NOMINMAX", "WIN32_LEAN_AND_MEAN"]
